@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>魂斗罗 CONTRA · 双人同屏作弊版</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:radial-gradient(circle at 28% 0%,#eef2fb 0%,#e2e8f5 45%,#d3dcee 100%);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#1a2450;display:flex;justify-content:center;align-items:flex-start;
+    padding:20px 22px 28px;gap:18px;
+  }
+  #stage{
+    position:relative;flex:0 0 auto;background:#070912;border-radius:14px;padding:10px;
+    box-shadow:0 22px 46px rgba(24,40,90,.28),0 0 0 1px rgba(255,255,255,.5) inset;
+  }
+  #game{
+    display:block;width:min(960px,calc(100vw - 400px));height:auto;aspect-ratio:320/224;
+    image-rendering:pixelated;image-rendering:crisp-edges;border-radius:7px;background:#000;
+  }
+  #stage::after{
+    content:"";position:absolute;inset:10px;border-radius:7px;pointer-events:none;z-index:1;
+    background:
+      repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),
+      radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.42) 100%);
+    mix-blend-mode:multiply;
+  }
+  #overlay{
+    position:absolute;inset:10px;display:none;align-items:center;justify-content:center;
+    border-radius:7px;background:rgba(4,8,20,.72);backdrop-filter:blur(2px);z-index:2;
+  }
+  #overlay.show{display:flex}
+  .ov-card{text-align:center;color:#eef4ff;padding:22px 26px;max-width:82%}
+  .ov-title{
+    font-size:34px;font-weight:900;letter-spacing:10px;color:#fff;
+    text-shadow:0 0 18px #4b6ef5,0 3px 0 #1b2a66;
+  }
+  .ov-sub{margin-top:6px;font-size:12px;letter-spacing:3px;color:#8fb4ff}
+  .ov-keys{margin-top:14px;font-size:12px;line-height:1.9;color:#c6d4f0}
+  .ov-keys b{color:#ffd75e}
+  .ov-big{margin-top:16px;font-size:18px;color:#ffd75e;letter-spacing:2px}
+  #btnStart{
+    margin-top:16px;padding:11px 34px;border:0;border-radius:10px;cursor:pointer;
+    font-size:15px;font-weight:700;letter-spacing:3px;color:#fff;
+    background:linear-gradient(135deg,#4b6ef5,#7b4bf5);
+    box-shadow:0 8px 18px rgba(75,110,245,.42);
+  }
+  #btnStart:active{transform:translateY(1px)}
+  #btnStart:disabled{
+    background:#3a4570;box-shadow:none;cursor:not-allowed;opacity:.6;
+  }
+  .pwwrap{margin-top:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+  #pwInput{
+    width:190px;padding:9px 12px;border-radius:9px;border:1px solid #35457f;
+    background:rgba(10,16,38,.85);color:#ffd75e;font-size:16px;letter-spacing:6px;
+    text-align:center;outline:none;font-family:"Courier New",monospace;
+  }
+  #pwInput:focus{border-color:#ffd75e;box-shadow:0 0 0 2px rgba(255,215,94,.25)}
+  #pwErr{font-size:11px;color:#ff6b6b;height:14px;letter-spacing:1px}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .pwwrap.shake{animation:shake .3s}
+
+  /* ===== 独立密码锁屏（全屏盖住） ===== */
+  #lockScreen{
+    position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 30%,#16214d 0%,#0a0f28 55%,#05081a 100%);
+    transition:opacity .4s;
+  }
+  #lockScreen.hidden{opacity:0;pointer-events:none}
+  .lock-box{
+    text-align:center;color:#eef4ff;padding:38px 46px;border-radius:18px;
+    background:rgba(10,16,40,.55);border:1px solid rgba(120,150,255,.25);
+    box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.05) inset;
+    backdrop-filter:blur(6px);
+  }
+  .lock-icon{
+    width:54px;height:54px;margin:0 auto 14px;border-radius:14px;
+    background:linear-gradient(135deg,#4b6ef5,#7b4bf5);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 26px rgba(75,110,245,.5);
+  }
+  .lock-icon svg{width:28px;height:28px}
+  .lock-title{font-size:26px;font-weight:900;letter-spacing:6px;color:#fff;text-shadow:0 0 16px #4b6ef5}
+  .lock-sub{margin-top:6px;font-size:11px;letter-spacing:3px;color:#8fb4ff}
+  .lock-dots{
+    margin:24px auto 6px;display:flex;gap:14px;justify-content:center;
+  }
+  .lock-dot{
+    width:18px;height:18px;border-radius:50%;border:2px solid #4b6ef5;
+    background:transparent;transition:.15s;
+  }
+  .lock-dot.filled{background:#ffd75e;border-color:#ffd75e;box-shadow:0 0 10px rgba(255,215,94,.6)}
+  .lock-err{height:16px;margin-top:8px;font-size:12px;color:#ff6b6b;letter-spacing:1px}
+  .lock-kpad{
+    margin-top:18px;display:none;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;
+  }
+  .lock-key{
+    padding:12px 0;border-radius:10px;border:1px solid rgba(120,150,255,.25);cursor:pointer;
+    background:rgba(30,42,90,.6);color:#dfe8ff;font-size:18px;font-weight:700;
+    font-family:"Courier New",monospace;transition:.1s;user-select:none;
+  }
+  .lock-key:hover{background:rgba(60,80,160,.7);border-color:#8fb4ff}
+  .lock-key:active{transform:scale(.94);background:#4b6ef5;color:#fff}
+  .lock-key.wide{grid-column:span 1;font-size:13px}
+  .lock-tip{margin-top:16px;font-size:10px;color:#5d6c96;letter-spacing:1px}
+
+  aside#panel{
+    flex:0 0 330px;width:330px;background:#fff;border-radius:16px;padding:16px 16px 18px;
+    box-shadow:0 18px 40px rgba(24,40,90,.16),0 0 0 1px rgba(20,35,80,.05) inset;
+    max-height:calc(100vh - 46px);overflow-y:auto;
+  }
+  aside#panel::-webkit-scrollbar{width:8px}
+  aside#panel::-webkit-scrollbar-thumb{background:#d7deef;border-radius:8px}
+  .brand{display:flex;align-items:center;gap:9px;margin-bottom:4px}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:#4b6ef5;box-shadow:0 0 0 4px #e7ecff}
+  .brand h1{margin:0;font-size:16px;letter-spacing:1px;color:#16265c;text-shadow:0 1px 0 #fff}
+  .brand span{margin-left:auto;font-size:10px;color:#8a97bd;letter-spacing:1px}
+  .statline{display:flex;gap:8px;margin:10px 0 4px}
+  .statline div{
+    flex:1;background:#f4f7fe;border-radius:10px;padding:7px 8px;text-align:center;
+    font-size:10px;color:#7b89ad;letter-spacing:1px;
+  }
+  .statline b{display:block;font-size:15px;color:#22336f;margin-top:2px;font-variant-numeric:tabular-nums}
+  .sec{margin-top:14px;padding-top:12px;border-top:1px solid #eef1f9}
+  .sec h2{margin:0 0 9px;font-size:12px;color:#5a6b98;letter-spacing:2px;font-weight:700;padding-left:8px;border-left:3px solid #4b6ef5;line-height:1}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;font-size:12px;color:#334270}
+  .row .val{font-size:11px;color:#4b6ef5;font-weight:700;min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:5px;
+    background:linear-gradient(90deg,#4b6ef5,#8a6bf5);outline:none;margin:2px 0 8px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;
+    border:3px solid #4b6ef5;box-shadow:0 2px 6px rgba(75,110,245,.4);cursor:pointer;
+  }
+  .srow{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:6px 0}
+  .srow.three{grid-template-columns:1fr 1fr 1fr}
+  .chip{
+    display:flex;align-items:center;gap:7px;padding:8px 9px;border-radius:10px;cursor:pointer;
+    background:#f4f7fe;border:1px solid #e4eafb;font-size:12px;color:#3a4a7a;user-select:none;
+    transition:.15s;
+  }
+  .chip:hover{border-color:#c3d0f7}
+  .chip input{display:none}
+  .chip .box{
+    width:15px;height:15px;border-radius:4px;border:2px solid #c2cdee;background:#fff;
+    flex:0 0 auto;position:relative;transition:.15s;
+  }
+  .chip input:checked + .box{background:linear-gradient(135deg,#4b6ef5,#7b4bf5);border-color:#4b6ef5}
+  .chip input:checked + .box::after{
+    content:"";position:absolute;left:3px;top:0px;width:5px;height:9px;
+    border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg);
+  }
+  .chip:has(input:checked){background:#eaf0ff;border-color:#b9c9ff;color:#23306b;font-weight:600}
+  .btn{
+    padding:9px 6px;border-radius:10px;border:0;cursor:pointer;font-size:12px;font-weight:600;
+    color:#fff;background:linear-gradient(135deg,#4b6ef5,#7b4bf5);
+    box-shadow:0 5px 12px rgba(75,110,245,.3);transition:.15s;letter-spacing:.5px;
+  }
+  .btn:hover{filter:brightness(1.06)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:#eef2fd;color:#3a4a80;box-shadow:none;border:1px solid #dfe6fb}
+  .btn.warn{background:linear-gradient(135deg,#f2794b,#e4553f)}
+  .btn.dark{background:linear-gradient(135deg,#2b3560,#1b2444)}
+  .keys{font-size:11px;line-height:1.95;color:#5d6c96;background:#f6f8fe;border-radius:10px;padding:9px 11px}
+  .keys b{color:#22336f;background:#e6ecff;padding:1px 5px;border-radius:4px;font-weight:700}
+  .tag{display:inline-block;font-size:9px;color:#8a97bd;letter-spacing:1px}
+  .seg{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:7px 0}
+  .seg .btn{padding:7px 10px;font-size:11px}
+  .seg .btn.active{background:linear-gradient(135deg,#4b6ef5,#7b4bf5);color:#fff;box-shadow:0 4px 10px rgba(75,110,245,.35)}
+  .skingrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .skinbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:9px;border:1px solid #e2e8f7;background:#f7f9ff;cursor:pointer;transition:.15s}
+  .skinbtn:hover{border-color:#b9c9ff;background:#eef2ff}
+  .skinbtn.active{border-color:#4b6ef5;background:#eaf0ff;box-shadow:0 0 0 1px #4b6ef5 inset}
+  .skinbtn .preview{width:34px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.15)}
+  .skinbtn .nm{font-size:10px;color:#3a4a80;font-weight:600;letter-spacing:.3px}
+  .artwrap{display:flex;gap:10px;align-items:flex-start}
+  #artCanvas{width:120px;height:120px;background:#0d0a14;border-radius:8px;image-rendering:pixelated;cursor:crosshair;border:1px solid #dfe6fb;flex:0 0 auto}
+  .palette{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .pcolor{width:30px;height:30px;border-radius:8px;border:2px solid #fff;box-shadow:0 0 0 1px #cfd8f0;cursor:pointer;padding:0;transition:.1s}
+  .pcolor:hover{transform:scale(1.08)}
+  .pcolor.active{box-shadow:0 0 0 2px #4b6ef5}
+  .pcolor.eraser{background:repeating-linear-gradient(45deg,#fff 0 4px,#ff5a5a 4px 8px)}
+  @media (max-width:1180px){
+    body{flex-direction:column;align-items:center}
+    #game{width:min(96vw,820px)}
+    aside#panel{width:min(96vw,820px);flex:0 0 auto;max-height:none}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="game" width="320" height="224"></canvas>
+  <div id="overlay" class="show">
+    <div class="ov-card">
+      <div class="ov-title">魂 斗 罗</div>
+      <div class="ov-sub">CONTRA · 2 PLAYERS</div>
+      <div class="ov-keys">
+        <b>P1</b> W A S D 移动 · <b>J</b> 射击 · <b>K</b> 跳跃<br>
+        <b>P2</b> ↑ ← ↓ → 移动 · <b>,</b> 射击 · <b>.</b> 跳跃
+      </div>
+      <button id="btnStart" disabled>开始游戏</button>
+    </div>
+  </div>
+</div>
+
+<aside id="panel">
+  <div class="brand">
+    <div class="dot"></div>
+    <h1>作弊控制台</h1>
+    <span>CONTRA CHEAT</span>
+  </div>
+  <div class="statline">
+    <div>P1 命<b id="stL1">3</b></div>
+    <div>P2 命<b id="stL2">3</b></div>
+    <div>得分<b id="stScore">0</b></div>
+    <div>关卡<b id="stLevel">1</b></div>
+  </div>
+
+  <div class="sec">
+    <h2>人物属性</h2>
+    <div class="row"><span>移动速度</span><span class="val" id="vSpeed">1.00×</span></div>
+    <input type="range" id="rSpeed" min="60" max="260" value="100">
+    <div class="row"><span>跳跃力</span><span class="val" id="vJump">1.00×</span></div>
+    <input type="range" id="rJump" min="60" max="200" value="100">
+    <div class="row"><span>射速</span><span class="val" id="vRate">1.00×</span></div>
+    <input type="range" id="rRate" min="100" max="400" value="100">
+    <div class="row"><span>命数</span><span class="val" id="vLives">3</span></div>
+    <input type="range" id="rLives" min="1" max="30" value="3">
+    <div class="srow">
+      <label class="chip"><input type="checkbox" id="cInv"><span class="box"></span>无敌</label>
+      <label class="chip"><input type="checkbox" id="cInfLives"><span class="box"></span>无限命</label>
+      <label class="chip"><input type="checkbox" id="cAuto" checked><span class="box"></span>自动连发</label>
+      <label class="chip"><input type="checkbox" id="cOneHit"><span class="box"></span>一击必杀</label>
+      <label class="chip"><input type="checkbox" id="cFly"><span class="box"></span>飞行模式</label>
+      <label class="chip"><input type="checkbox" id="cFreeze"><span class="box"></span>冻结敌人</label>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>角色皮肤</h2>
+    <div class="seg">
+      <button class="btn ghost skinTarget active" data-st="0">应用到 P1</button>
+      <button class="btn ghost skinTarget" data-st="1">应用到 P2</button>
+      <span class="tag" id="skinCur">当前：经典P1</span>
+    </div>
+    <div class="skingrid" id="skinGrid"></div>
+  </div>
+
+  <div class="sec">
+    <h2>画面特效</h2>
+    <div class="srow">
+      <label class="chip"><input type="checkbox" id="fTrail" checked><span class="box"></span>子弹拖尾</label>
+      <label class="chip"><input type="checkbox" id="fNeon"><span class="box"></span>霓虹发光</label>
+      <label class="chip"><input type="checkbox" id="fAura"><span class="box"></span>角色光环</label>
+      <label class="chip"><input type="checkbox" id="fBoom"><span class="box"></span>爆炸增强</label>
+      <label class="chip"><input type="checkbox" id="fFloat"><span class="box"></span>击杀飘字</label>
+      <label class="chip"><input type="checkbox" id="fShake" checked><span class="box"></span>屏幕震动</label>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>武器（立即装备 P1 / P2）</h2>
+    <div class="srow three">
+      <button class="btn ghost" data-give="N" data-who="both">普通 N</button>
+      <button class="btn ghost" data-give="M" data-who="both">机枪 M</button>
+      <button class="btn ghost" data-give="S" data-who="both">散弹 S</button>
+      <button class="btn ghost" data-give="L" data-who="both">激光 L</button>
+      <button class="btn ghost" data-give="F" data-who="both">火焰 F</button>
+      <button class="btn ghost" data-give="R" data-who="both">速射 R</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>关卡控制</h2>
+    <div class="srow three">
+      <button class="btn ghost" data-level="0">第 1 关</button>
+      <button class="btn ghost" data-level="1">第 2 关</button>
+      <button class="btn ghost" data-level="2">第 3 关</button>
+    </div>
+    <div class="srow three">
+      <button class="btn ghost" id="btnNextLevel">跳下一关</button>
+      <button class="btn ghost" id="btnClearEnemies">清空杂兵</button>
+      <button class="btn warn" id="btnKillBoss">秒杀 BOSS</button>
+    </div>
+    <div class="srow">
+      <button class="btn dark" id="btnPause">暂停 / 继续</button>
+      <button class="btn dark" id="btnRestart">重新开始</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>自绘头像 / 徽章</h2>
+    <div class="seg">
+      <button class="btn ghost artTarget active" data-at="0">画 P1</button>
+      <button class="btn ghost artTarget" data-at="1">画 P2</button>
+      <button class="btn ghost" id="artClear">清除</button>
+    </div>
+    <div class="artwrap">
+      <canvas id="artCanvas" width="120" height="120"></canvas>
+      <div class="palette" id="palette"></div>
+    </div>
+    <div class="tag" style="margin-top:8px;display:block">12×12 像素，作品会显示在 HUD 头像与玩家头顶徽章</div>
+  </div>
+
+  <div class="sec">
+    <h2>操作</h2>
+    <div class="keys">
+      <b>P1</b> WASD 移动　<b>J</b> 射击　<b>K</b> 跳跃<br>
+      <b>P2</b> 方向键　<b>,</b> 射击　<b>.</b> 跳跃<br>
+      按住 <b>↑</b> 向上打，<b>↑+←/→</b> 斜上，空中 <b>↓</b> 斜下<br>
+      地面按 <b>↓</b> 趴下，<b>↓+跳跃</b> 从平台下穿
+    </div>
+  </div>
+</aside>
+
+<!-- ===== 独立密码锁屏 ===== -->
+<div id="lockScreen">
+  <div class="lock-box">
+    <div class="lock-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="11" width="16" height="9" rx="2"/>
+        <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        <circle cx="12" cy="15.5" r="1.4" fill="#fff" stroke="none"/>
+      </svg>
+    </div>
+    <div class="lock-title">ENTER PASSWORD</div>
+    <div class="lock-sub">魂斗罗 · 开游戏密码锁</div>
+    <div class="lock-dots" id="lockDots">
+      <div class="lock-dot"></div><div class="lock-dot"></div><div class="lock-dot"></div><div class="lock-dot"></div>
+      <div class="lock-dot"></div><div class="lock-dot"></div><div class="lock-dot"></div><div class="lock-dot"></div>
+    </div>
+    <div class="lock-err" id="lockErr"></div>
+    <div class="lock-kpad" id="lockPad">
+      <button class="lock-key" data-k="1">1</button>
+      <button class="lock-key" data-k="2">2</button>
+      <button class="lock-key" data-k="3">3</button>
+      <button class="lock-key" data-k="4">4</button>
+      <button class="lock-key" data-k="5">5</button>
+      <button class="lock-key" data-k="6">6</button>
+      <button class="lock-key" data-k="7">7</button>
+      <button class="lock-key" data-k="8">8</button>
+      <button class="lock-key" data-k="9">9</button>
+      <button class="lock-key wide" data-k="clr">清空</button>
+      <button class="lock-key" data-k="0">0</button>
+      <button class="lock-key wide" data-k="del">退格</button>
+    </div>
+    <div class="lock-tip">请用键盘输入密码 · 共 8 位数字 · Backspace 退格</div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
